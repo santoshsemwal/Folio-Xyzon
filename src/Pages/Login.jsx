@@ -22,8 +22,14 @@ export default function Login() {
     setLoading(true);
     // TODO: replace with real API call
     await new Promise((r) => setTimeout(r, 1200));
+    localStorage.setItem("token", "fake-auth-token");
+    localStorage.setItem(
+      "user",
+      JSON.stringify({ name: "Portfolio User", email: form.email })
+    );
+    window.dispatchEvent(new Event("authchange"));
     setLoading(false);
-    navigate("/");
+    navigate("/Dashboard");
   };
 
   return (

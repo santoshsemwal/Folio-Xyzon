@@ -66,10 +66,11 @@ export default function Signup() {
       email: form.email,
       password: form.password,
     });
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+    localStorage.setItem("token", res.data.token);
+    localStorage.setItem("user", JSON.stringify(res.data.user));
+    window.dispatchEvent(new Event("authchange"));
 
-      navigate("/Login");
+    navigate("/Login");
   } catch (err) {
     setError(
       err.response?.data?.message ||

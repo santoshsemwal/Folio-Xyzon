@@ -10,6 +10,9 @@ const NAV_LINKS = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(
+    Boolean(localStorage.getItem("token"))
+  );
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -22,6 +25,19 @@ export default function Navbar() {
     const onResize = () => { if (window.innerWidth >= 768) setMenuOpen(false); };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    const updateAuthState = () => {
+      setIsLoggedIn(Boolean(localStorage.getItem("token")));
+    };
+
+    window.addEventListener("storage", updateAuthState);
+    window.addEventListener("authchange", updateAuthState);
+    return () => {
+      window.removeEventListener("storage", updateAuthState);
+      window.removeEventListener("authchange", updateAuthState);
+    };
   }, []);
 
   return (
@@ -70,7 +86,7 @@ export default function Navbar() {
           {/* Desktop right side */}
           <div className="hidden md:flex items-center gap-3">
             <Link
-              to="/login"
+              to={isLoggedIn ? "/Dashboard" : "/login"}
               className="
                 font-['DM_Mono'] text-[0.78rem] tracking-[0.03em]
                 text-[#6b6866] hover:text-[#f0ede8]
@@ -78,7 +94,7 @@ export default function Navbar() {
                 px-3 py-2
               "
             >
-              Login
+              {isLoggedIn ? "Dashboard" : "Login"}
             </Link>
  
             <a
@@ -160,19 +176,19 @@ export default function Navbar() {
               </a>
             ))}
             <div className="flex flex-col gap-2 mt-3 pt-3 border-t border-white/8">
-                                <Link
-                                  to="/login"
-                                  onClick={() => setMenuOpen(false)}
-                                  className="
-                                    font-['DM_Mono'] text-[0.8rem] tracking-[0.03em]
-                                    text-[#6b6866] hover:text-[#f0ede8]
-                                    py-2.5 text-center rounded-[7px]
-                                    border border-white/10 hover:border-white/20
-                                    transition-all duration-150 no-underline
-                                  "
-                                >
-                                  Login
-                                </Link>
+              <Link
+                to={isLoggedIn ? "/Dashboard" : "/login"}
+                onClick={() => setMenuOpen(false)}
+                className="
+                  font-['DM_Mono'] text-[0.8rem] tracking-[0.03em]
+                  text-[#6b6866] hover:text-[#f0ede8]
+                  py-2.5 text-center rounded-[7px]
+                  border border-white/10 hover:border-white/20
+                  transition-all duration-150 no-underline
+                "
+              >
+                {isLoggedIn ? "Dashboard" : "Login"}
+              </Link>
 
               <a
                 href="/get-started"

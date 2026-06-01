@@ -5,6 +5,7 @@ import Login from "./Pages/Login";
 import PortfolioPreview from "./Pages/PortfolioPreview";
 import Signup from "./Pages/Signup";
 import PortfolioBuilder from "./Pages/PortfolioBuilder";
+import Dashboard from "./Pages/Dashboard";
 
 const router = createBrowserRouter([
   {
@@ -16,17 +17,21 @@ const router = createBrowserRouter([
     element: <Login />,
   },
   {
-    path: "/portfolio/:id",       // ✅ fixed — lowercase, matches navigate()
+    path: "/portfolio/:id",       
     element: <PortfolioPreview />,
   },
   {
-    path: "/signup",              // ✅ fixed — lowercase
+    path: "/signup",            
     element: <Signup />,
   },
   {
-    path: "/PortfolioBuilder",             // ✅ fixed — no :id needed here
+    path: "/PortfolioBuilder",           
     element: <PortfolioBuilder />,
   },
+  {
+    path:"/Dashboard",
+    element:<Dashboard/>
+  }
 ]);
 
 export default function App() {
