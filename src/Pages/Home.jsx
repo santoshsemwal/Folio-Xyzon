@@ -325,8 +325,6 @@ function HowItWorks() {
   );
 }
 
-// ─── THEMES ──────────────────────────────────────────────────────────────────
-
 function Themes() {
   return (
     <section id="themes" className="px-6 py-24 border-t border-white/8 max-w-7xl mx-auto">

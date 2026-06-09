@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom"; // ✅ removed useParams (not needed here)
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom"; 
 import Navbar from "../Components/Navbar";
 import { Link } from "react-router-dom";
 import API from "../api/axios";
@@ -8,6 +8,15 @@ const STEPS = [
   { id: 1, key: "resume",   label: "Resume",   icon: <FileIcon /> },
   { id: 2, key: "github",   label: "GitHub",   icon: <GithubIcon /> },
   { id: 3, key: "linkedin", label: "LinkedIn", icon: <LinkedinIcon /> },
+  // { id: 4, key: "template", label: "Template", icon: <TemplateIcon /> },
+];
+
+const TEMPLATES = [
+  { id: "software-engineer", name: "Software Engineer", desc: "Dark terminal aesthetic", accent: "#c8f135" },
+  { id: "data-scientist", name: "Data Scientist", desc: "Clean analytical layout", accent: "#38bdf8" },
+  { id: "ui-designer", name: "UI Designer", desc: "Bold editorial design", accent: "#f472b6" },
+  { id: "cyber-security", name: "Cyber Security", desc: "Matrix-style dark theme", accent: "#00ff88" },
+  { id: "student", name: "Student Portfolio", desc: "Fresh minimal layout", accent: "#a78bfa" },
 ];
 
 export default function PortfolioBuilder() {
@@ -19,40 +28,66 @@ export default function PortfolioBuilder() {
   const [resumeDrag, setResumeDrag]   = useState(false);
   const [githubUser, setGithubUser]   = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [error, setError]             = useState("");
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      navigate("/login");
+    }
+  }, [navigate]);
+
+  const normalizedGithubUrl = githubUser.trim()
+    ? githubUser.trim().startsWith("http")
+      ? githubUser.trim()
+      : `https://github.com/${githubUser.trim()}`
+    : "";
 
   const canNext = () => {
     if (step === 1) return !!resumeFile;
     if (step === 2) return githubUser.trim().length > 0;
+    if (step === 3) return true; // linkedin is optional
+    if (step === 4) return !!selectedTemplate;
     return true;
   };
 
-  // ✅ Fixed handleGenerate
+
   const handleGenerate = async () => {
     setGenerating(true);
+    setError("");
 
     try {
-      // ✅ build FormData here
-      const formData = new FormData();
-      formData.append("resume", resumeFile);
-      formData.append("githubUrl", `https://github.com/${githubUser}`);
-      formData.append("linkedinUrl", linkedinUrl);
-
-      // ✅ axios already parses JSON — no need for .json()
-      const { data } = await API.post("/portfolio/generate", formData);
-
-      // ✅ use portfolioId from response
-      const portfolioId = data.portfolioId;
-
-      if (!portfolioId) {
-        console.log("No portfolioId returned from backend");
-        return;
+      const username = githubUser.trim();
+      let githubUrlValue = username;
+      if (username && !username.startsWith("http")) {
+        githubUrlValue = `https://github.com/${username}`;
       }
 
-      // ✅ correct route /portfolio/:id
-      navigate(`/portfolio/${portfolioId}`);
+      const formData = new FormData();
+      formData.append("resume", resumeFile);
+      formData.append("githubUrl", githubUrlValue);
+      formData.append("linkedinUrl", linkedinUrl);
+      formData.append("template", selectedTemplate || "software-engineer");
+
+      const { data } = await API.post("/portfolio/generate", formData);
+        const portfolioId = data.portfolioId;
+
+        if (!portfolioId) {
+          setError("Portfolio could not be generated. Please try again.");
+          return;
+        }
+
+        localStorage.setItem("portfolioId", portfolioId);
+
+        navigate("/templates");
+      // navigate(`/portfolio/${portfolioId}/${templateId}`);
 
     } catch (err) {
-      console.log("Generate error:", err);
+      console.error("Generate error:", err);
+      setError(
+        err.response?.data?.message || err.message || "Generate failed"
+      );
     } finally {
       setGenerating(false);
     }
@@ -76,6 +111,11 @@ export default function PortfolioBuilder() {
           Let's get you{" "}
           <span className="font-['Instrument_Serif'] italic font-normal text-[#c8f135]">online</span>
         </h1>
+        {selectedTemplate && (
+          <p className="font-['DM_Mono'] text-[0.65rem] uppercase tracking-[0.08em] text-[#4a4a4a] mt-3">
+            Template: <span className="text-[#c8f135] font-bold">{selectedTemplate}</span>
+          </p>
+        )}
       </div>
 
       {/* Step indicators */}
@@ -149,9 +189,9 @@ export default function PortfolioBuilder() {
               </div>
             </div>
             {githubUser && (
-              <a href={`https://github.com/${githubUser}`} target="_blank" rel="noreferrer"
+              <a href={normalizedGithubUrl} target="_blank" rel="noreferrer"
                 className="inline-flex items-center gap-2 font-['DM_Mono'] text-[0.72rem] text-[#6b6866] hover:text-[#c8f135] transition-colors no-underline">
-                <ExternalIcon /> github.com/{githubUser}
+                <ExternalIcon /> {normalizedGithubUrl.replace(/^https?:\/\//, "")}
               </a>
             )}
             <div className="mt-6 bg-[#0a0a0a] border border-white/8 rounded-[10px] p-4">
@@ -204,33 +244,86 @@ export default function PortfolioBuilder() {
           </div>
         )}
 
-        {/* Footer actions */}
-        <div className="flex items-center justify-between px-8 pb-8 pt-2">
-          {step > 1 ? (
-            <button onClick={() => setStep(s => s - 1)}
-              className="font-['DM_Mono'] text-[0.78rem] text-[#6b6866] hover:text-[#f0ede8] transition-colors bg-transparent border-none cursor-pointer flex items-center gap-1.5">
-              <ChevronLeftIcon /> Back
-            </button>
-          ) : <div />}
+        {/* Step 4 — Template Selection
+        {step === 4 && (
+          <div className="fade-up p-8">
+            <StepHeader
+              num="04"
+              title="Choose your template"
+              desc="Pick the design that best matches your style and profession."
+            />
+            <div className="grid grid-cols-1 gap-3">
+              {TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  onClick={() => setSelectedTemplate(template.id)}
+                  className={`p-4 rounded-[10px] border-2 transition-all text-left ${
+                    selectedTemplate === template.id
+                      ? `border-[${template.accent}] bg-[${template.accent}]/10`
+                      : 'border-white/8 bg-[#0a0a0a] hover:border-white/15'
+                  }`}
+                  style={selectedTemplate === template.id ? {
+                    borderColor: template.accent,
+                    backgroundColor: `${template.accent}15`
+                  } : {}}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="font-['Syne'] font-bold text-[0.9rem] text-[#e8e4de] mb-1">{template.name}</div>
+                      <p className="font-['DM_Mono'] text-[0.7rem] text-[#6b6866]">{template.desc}</p>
+                    </div>
+                    <div
+                      className="w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ml-3 mt-0.5"
+                      style={{
+                        borderColor: template.accent,
+                        backgroundColor: selectedTemplate === template.id ? template.accent : 'transparent'
+                      }}
+                    >
+                      {selectedTemplate === template.id && (
+                        <div className="w-2 h-2 rounded-full bg-[#0a0a0a]" />
+                      )}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )} */}
 
-          <div className="flex items-center gap-3">
-            {step === 3 && (
-              <button onClick={handleGenerate} disabled={generating}
-                className="font-['DM_Mono'] text-[0.75rem] text-[#6b6866] hover:text-[#f0ede8] transition-colors bg-transparent border-none cursor-pointer disabled:opacity-40">
-                Skip & generate
+        {/* Footer actions */}
+        <div className="flex flex-col gap-3 px-8 pb-8 pt-2">
+          {error && (
+            <div className="rounded-xl border border-[#ff5c3a]/20 bg-[#2d1310] px-4 py-3 text-[#ff8a7a] text-sm">
+              {error}
+            </div>
+          )}
+          <div className="flex items-center justify-between">
+            {step > 1 ? (
+              <button onClick={() => setStep(s => s - 1)}
+                className="font-['DM_Mono'] text-[0.78rem] text-[#6b6866] hover:text-[#f0ede8] transition-colors bg-transparent border-none cursor-pointer flex items-center gap-1.5">
+                <ChevronLeftIcon /> Back
               </button>
-            )}
-            {step < 3 ? (
-              <button onClick={() => canNext() && setStep(s => s + 1)} disabled={!canNext()}
-                className="inline-flex items-center gap-2 bg-[#c8f135] hover:bg-[#d4f54e] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] text-[#0a0a0a] font-['Syne'] font-bold text-[0.85rem] px-5 py-2.5 rounded-[8px] transition-all duration-150 border-none cursor-pointer">
-                Continue <ArrowRightIcon />
-              </button>
-            ) : (
-              <button onClick={handleGenerate} disabled={generating}
-                className="inline-flex items-center gap-2 bg-[#c8f135] hover:bg-[#d4f54e] disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98] text-[#0a0a0a] font-['Syne'] font-bold text-[0.9rem] px-6 py-2.5 rounded-[8px] transition-all duration-150 border-none cursor-pointer">
-                {generating ? <><Spinner /> Generating...</> : <><SparkleIcon /> Generate</>}
-              </button>
-            )}
+            ) : <div />}
+
+            <div className="flex items-center gap-3">
+              {step === 3 && (
+                <button onClick={handleGenerate} disabled={generating}
+                  className="font-['DM_Mono'] text-[0.75rem] text-[#6b6866] hover:text-[#f0ede8] transition-colors bg-transparent border-none cursor-pointer disabled:opacity-40">
+                  Skip & generate
+                </button>
+              )}
+              {step < 3 ? (
+                <button onClick={() => canNext() && setStep(s => s + 1)} disabled={!canNext()}
+                  className="inline-flex items-center gap-2 bg-[#c8f135] hover:bg-[#d4f54e] disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] text-[#0a0a0a] font-['Syne'] font-bold text-[0.85rem] px-5 py-2.5 rounded-[8px] transition-all duration-150 border-none cursor-pointer">
+                  Continue <ArrowRightIcon />
+                </button>
+              ) : (
+                <button onClick={handleGenerate} disabled={generating}
+                  className="inline-flex items-center gap-2 bg-[#c8f135] hover:bg-[#d4f54e] disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98] text-[#0a0a0a] font-['Syne'] font-bold text-[0.9rem] px-6 py-2.5 rounded-[8px] transition-all duration-150 border-none cursor-pointer">
+                  {generating ? <><Spinner /> Generating...</> : <><SparkleIcon /> Generate</>}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

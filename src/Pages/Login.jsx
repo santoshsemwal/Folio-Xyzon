@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import API from "../api/axios";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -19,17 +20,28 @@ export default function Login() {
       setError("Please fill in all fields.");
       return;
     }
-    setLoading(true);
-    // TODO: replace with real API call
-    await new Promise((r) => setTimeout(r, 1200));
-    localStorage.setItem("token", "fake-auth-token");
-    localStorage.setItem(
-      "user",
-      JSON.stringify({ name: "Portfolio User", email: form.email })
-    );
-    window.dispatchEvent(new Event("authchange"));
-    setLoading(false);
-    navigate("/Dashboard");
+    try {
+      setLoading(true);
+      setError("");
+      
+      const res = await API.post("/users/login", {
+        email: form.email,
+        password: form.password,
+      });
+      
+      localStorage.setItem("token", res.data.token);
+      localStorage.setItem("user", JSON.stringify(res.data.user));
+      window.dispatchEvent(new Event("authchange"));
+      
+      navigate("/Dashboard");
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Login failed"
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
